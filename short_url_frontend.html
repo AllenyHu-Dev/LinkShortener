@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Short URL Manager</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+    .container { width: 100%; max-width: 560px; }
+    h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; }
+    .card { background: #fff; border: 0.5px solid #ddd; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+    .card-label { font-size: 11px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; }
+    input[type="text"] { flex: 1; padding: 8px 12px; font-size: 14px; border: 0.5px solid #ccc; border-radius: 8px; outline: none; font-family: inherit; }
+    input[type="text"]:focus { border-color: #888; }
+    #base-url { width: 100%; font-family: monospace; font-size: 13px; }
+    button { padding: 8px 14px; font-size: 14px; border: 0.5px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; white-space: nowrap; font-family: inherit; }
+    button:hover { background: #f5f5f3; }
+    button:disabled { opacity: 0.5; pointer-events: none; }
+    .result-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; display: none; }
+    .result-box.success { background: #eaf3de; color: #3b6d11; border: 0.5px solid #97c459; }
+    .result-box.error { background: #fcebeb; color: #a32d2d; border: 0.5px solid #f09595; }
+    .result-box.info { background: #e6f1fb; color: #185fa5; border: 0.5px solid #85b7eb; }
+    .result-box a { color: inherit; word-break: break-all; }
+    .base-label { font-size: 13px; color: #888; margin-bottom: 4px; }
+    .redirect-note { font-size: 12px; color: #888; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Short URL Manager</h1>
+
+    <div style="margin-bottom: 1.5rem;">
+      <p class="base-label">API base</p>
+      <input type="text" id="base-url" value="https://localhost:44344" />
+    </div>
+
+    <div class="card">
+      <p class="card-label">Create short URL</p>
+      <div class="row">
+        <input type="text" id="original-url" placeholder="https://example.com/your-long-url" />
+        <button onclick="createShortUrl()">Shorten <i class="ti ti-arrow-right"></i></button>
+      </div>
+      <div id="create-result" class="result-box"></div>
+    </div>
+
+    <div class="card">
+      <p class="card-label">Resolve &amp; redirect</p>
+      <div class="row">
+        <input type="text" id="short-code" placeholder="e.g. abc123" oninput="onCodeInput(this.value)" />
+        <button id="resolve-btn" onclick="resolveShortUrl()">Go <i class="ti ti-external-link"></i></button>
+      </div>
+      <p class="redirect-note">Paste or type a short code — redirects automatically when resolved.</p>
+      <div id="resolve-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <script>
+    function getBase() {
+      return document.getElementById('base-url').value.replace(/\/$/, '');
+    }
+
+    function showResult(elId, type, content) {
+      const el = document.getElementById(elId);
+      el.className = 'result-box ' + type;
+      el.style.display = 'block';
+      el.replaceChildren(content);   // accepts a string or a DOM node
+    }
+
+    async function createShortUrl() {
+      const url = document.getElementById('original-url').value.trim();
+      if (!url) return;
+      showResult('create-result', 'info', 'Calling API...');
+      try {
+        const res = await fetch(`${getBase()}/api/CreateShortURL`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ original_url: url })
+        });
+        const text = await res.text();
+        if (!res.ok || text.startsWith('Error')) {
+          showResult('create-result', 'error', text);
+        } else {
+          const box = document.createDocumentFragment();
+          box.append('Short URL: ');
+          const a = document.createElement('a');
+          a.href = text;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = text;
+          box.append(a);
+          showResult('create-result', 'success', box);
+        }
+      } catch (e) {
+        showResult('create-result', 'error', 'Could not reach API. Is your server running?');
+      }
+    }
+
+    function resolveShortUrl() {
+      const code = document.getElementById('short-code').value.trim();
+      if (!code) return;
+      showResult('resolve-result', 'info', 'Redirecting...');
+      window.location.href =
+        `${getBase()}/api/GetShortURL?short_code=${encodeURIComponent(code)}`;
+    }
+  </script>
+</body>
+</html>
