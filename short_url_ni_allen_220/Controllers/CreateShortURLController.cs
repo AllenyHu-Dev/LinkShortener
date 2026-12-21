@@ -1,25 +1,35 @@
-﻿using Newtonsoft.Json.Linq;
+using Microsoft.AspNetCore.Mvc;
 using short_url_ni_allen_220.Functions;
 using short_url_ni_allen_220.Modules;
 using System;
 using System.Data;
 using System.Net;
-using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
-using System.Web.Http;
 
 namespace short_url_ni_allen_220.Controllers
 {
-    public class CreateShortURLController : ApiController
+    public class CreateShortUrlRequest
     {
-        public async Task<IHttpActionResult> Post([FromBody] JObject value)
+        public string original_url { get; set; }
+    }
+
+    [ApiController]
+    [Route("api/[controller]")]
+    public class CreateShortURLController : ControllerBase
+    {
+        [HttpPost]
+        public async Task<IActionResult> Post([FromBody] CreateShortUrlRequest value)
         {
+            if (value == null || string.IsNullOrWhiteSpace(value.original_url))
+            {
+                return BadRequest("Error: original_url is required.");
+            }
+
             MdlDBObject2 dbObjectInstance = new MdlDBObject2();
             ShortCodeFunction shortCodeFunction = new ShortCodeFunction(dbObjectInstance);
 
-            string original_url = (string)value["original_url"];
-
-            original_url = original_url.Trim().Replace("'", "!?1?!");
+            string original_url = value.original_url.Trim().Replace("'", "!?1?!");
 
             if (!Uri.TryCreate(original_url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
                 return BadRequest("Error: Only http/https URLs are allowed.");
@@ -31,24 +41,16 @@ namespace short_url_ni_allen_220.Controllers
             {
                 DataSet ds_original_url = dbObjectInstance.GetDataSet(select_original_url);
                 dt_original_url = ds_original_url.Tables[0];
-
             }
             catch
             {
-                //return "Error: retrieving the original URL.";
-                return ResponseMessage(new HttpResponseMessage(HttpStatusCode.InternalServerError)
-                {
-                    Content = new StringContent("Error: retrieving the original URL.")
-                });
+                return StatusCode((int)HttpStatusCode.InternalServerError, "Error: retrieving the original URL.");
             }
 
             if (dt_original_url.Rows.Count > 0)
             {
                 string existing_short_code = dt_original_url.Rows[0]["ShortCode"].ToString();
-                return ResponseMessage(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent($"https://localhost:44344/api/GetShortURL?short_code={existing_short_code}", System.Text.Encoding.UTF8, "text/plain")
-                });
+                return Content($"{mdlVarConst.BaseShortUrl}{existing_short_code}", "text/plain", Encoding.UTF8);
             }
             else
             {
@@ -58,18 +60,10 @@ namespace short_url_ni_allen_220.Controllers
 
                 if (!dbObjectInstance.Execute(insert_url))
                 {
-                    //return "Error: Cannot insert new url";
-
-                    return ResponseMessage(new HttpResponseMessage(HttpStatusCode.BadGateway)
-                    {
-                        Content = new StringContent("Error: Cannot insert new url")
-                    });
+                    return StatusCode((int)HttpStatusCode.BadGateway, "Error: Cannot insert new url");
                 }
 
-                return ResponseMessage(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent($"https://localhost:44344/api/GetShortURL?short_code={short_code}", System.Text.Encoding.UTF8, "text/plain")
-                });
+                return Content($"{mdlVarConst.BaseShortUrl}{short_code}", "text/plain", Encoding.UTF8);
             }
         }
     }

@@ -1,7 +1,7 @@
-﻿using MySql.Data.MySqlClient;
+using MySql.Data.MySqlClient;
 using System;
 using System.Data;
-using static mdlVarConst;
+using static short_url_ni_allen_220.Modules.mdlVarConst;
 
 namespace short_url_ni_allen_220.Modules
 {

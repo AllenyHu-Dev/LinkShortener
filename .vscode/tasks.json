@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/short_url_ni_allen_220/short_url_ni_allen_220.csproj"
+            ],
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

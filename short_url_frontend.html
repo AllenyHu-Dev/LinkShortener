@@ -24,6 +24,13 @@
     .result-box.error { background: #fcebeb; color: #a32d2d; border: 0.5px solid #f09595; }
     .result-box.info { background: #e6f1fb; color: #185fa5; border: 0.5px solid #85b7eb; }
     .result-box a { color: inherit; word-break: break-all; }
+    .qr-section { margin-top: 12px; display: none; align-items: center; gap: 16px; padding: 12px; border: 0.5px solid #e5e5e5; border-radius: 10px; background: #fafafa; }
+    .qr-section.visible { display: flex; }
+    .qr-section img { width: 128px; height: 128px; border-radius: 6px; background: #fff; border: 0.5px solid #ddd; padding: 4px; }
+    .qr-actions { display: flex; flex-direction: column; gap: 8px; }
+    .qr-hint { font-size: 12px; color: #666; }
+    .qr-download-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13px; border: 0.5px solid #ccc; border-radius: 8px; background: #fff; color: #1a1a1a; text-decoration: none; width: fit-content; }
+    .qr-download-btn:hover { background: #f0f0ee; }
     .base-label { font-size: 13px; color: #888; margin-bottom: 4px; }
     .redirect-note { font-size: 12px; color: #888; margin-top: 8px; }
   </style>
@@ -44,12 +51,21 @@
         <button onclick="createShortUrl()">Shorten <i class="ti ti-arrow-right"></i></button>
       </div>
       <div id="create-result" class="result-box"></div>
+      <div id="qr-section" class="qr-section">
+        <img id="qr-img" alt="Short URL QR Code" />
+        <div class="qr-actions">
+          <p class="qr-hint">Scan to open the shortened link or save it as a PNG.</p>
+          <a id="qr-download" class="qr-download-btn" download="short-url-qr.png">
+            <i class="ti ti-download"></i> Save QR (PNG)
+          </a>
+        </div>
+      </div>
     </div>
 
     <div class="card">
       <p class="card-label">Resolve &amp; redirect</p>
       <div class="row">
-        <input type="text" id="short-code" placeholder="e.g. abc123" oninput="onCodeInput(this.value)" />
+        <input type="text" id="short-code" placeholder="e.g. abc123" />
         <button id="resolve-btn" onclick="resolveShortUrl()">Go <i class="ti ti-external-link"></i></button>
       </div>
       <p class="redirect-note">Paste or type a short code — redirects automatically when resolved.</p>
@@ -72,6 +88,8 @@
     async function createShortUrl() {
       const url = document.getElementById('original-url').value.trim();
       if (!url) return;
+      const qrSection = document.getElementById('qr-section');
+      qrSection.classList.remove('visible');
       showResult('create-result', 'info', 'Calling API...');
       try {
         const res = await fetch(`${getBase()}/api/CreateShortURL`, {
@@ -92,6 +110,15 @@
           a.textContent = text;
           box.append(a);
           showResult('create-result', 'success', box);
+
+          const codeMatch = text.match(/short_code=([^&]+)/);
+          const fileName = codeMatch ? `qr-${codeMatch[1]}` : 'short-url-qr';
+          const qrBase = `${getBase()}/api/QrCode?url=${encodeURIComponent(text)}`;
+          document.getElementById('qr-img').src = qrBase;
+          const downloadLink = document.getElementById('qr-download');
+          downloadLink.href = `${qrBase}&download=true&filename=${encodeURIComponent(fileName)}`;
+          downloadLink.download = `${fileName}.png`;
+          qrSection.classList.add('visible');
         }
       } catch (e) {
         showResult('create-result', 'error', 'Could not reach API. Is your server running?');

@@ -1,12 +1,12 @@
 # Link Shortener
 
-A small URL shortener built with ASP.NET Web API (.NET Framework) and MySQL, with a single-page HTML frontend for trying it out.
+A small URL shortener built with ASP.NET Core Web API (.NET 10) and MySQL, with a single-page HTML frontend for trying it out.
 
 Paste a long `http`/`https` URL, get back a short link, and opening that link redirects to the original. Each visit increments a click counter and logs the visitor's IP.
 
 ## Tech stack
 
-- ASP.NET Web API 2 (.NET Framework), hosted with IIS Express
+- ASP.NET Core Web API (.NET 10)
 - MySQL 8.0 via `MySql.Data`
 - Vanilla HTML/CSS/JS frontend
 
@@ -14,31 +14,46 @@ Paste a long `http`/`https` URL, get back a short link, and opening that link re
 
 ### Prerequisites
 
-- Visual Studio 2022 or later with the **ASP.NET and web development** workload
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer)
 - MySQL Server 8.0
 
 ### 1. Create the database
 
-```bash
-mysql -u root -p < database.sql
+```powershell
+Get-Content database.sql | mysql -u root -p
 ```
 
 This creates the `shorturl_ni_allen` database with its tables. The schema is included without any data.
 
-### 2. Configure the connection string
+### 2. Configure the connection string & base URL
 
-Edit `short_url_ni_allen_220/Modules/mdlVarConst.cs`:
+Edit `short_url_ni_allen_220/appsettings.json` (or override with environment variables / `dotnet user-secrets` so you don't commit real credentials):
 
-```csharp
-public static string connection_string =
-    "data source=localhost;database=shorturl_ni_allen;user id=YOUR_USER;password=YOUR_PASSWORD;";
+```json
+{
+  "ConnectionStrings": {
+    "ShortUrlDb": "data source=localhost;database=shorturl_ni_allen;user id=YOUR_USER;password=YOUR_PASSWORD;"
+  },
+  "AppSettings": {
+    "BaseShortUrl": "https://localhost:44344/api/GetShortURL?short_code="
+  }
+}
 ```
 
 The committed `root` / `root` value is for local development only. Use your own credentials and don't commit them.
 
-### 3. Run the API
+### 3. Run or debug the API
 
-Open `short_url_ni_allen_220.slnx` in Visual Studio, restore NuGet packages, and press **F5**. The API is expected at `https://localhost:44344`. If IIS Express picks a different port, update the **API base** field in the frontend.
+- **From the terminal:**
+  ```powershell
+  dotnet run --project short_url_ni_allen_220/short_url_ni_allen_220.csproj
+  ```
+- **From VS Code (with breakpoints):**
+  Press **F5** (uses the `.NET Launch (ASP.NET Core)` configuration in `.vscode/launch.json`).
+
+The API listens on `https://localhost:44344` (and `http://localhost:5000`). If you use a different URL/port, update `AppSettings:BaseShortUrl` in `appsettings.json` and the **API base** field in the frontend.
+
+> If your browser warns about the local HTTPS development certificate, run `dotnet dev-certs https --trust` once.
 
 ### 4. Open the frontend
 
@@ -74,7 +89,6 @@ This is a learning/portfolio project, not production-ready.
 
 - No authentication or rate limiting.
 - SQL is built from strings. Input is validated or sanitized first, but the queries are not parameterized.
-- The base URL in the create response is hardcoded to `https://localhost:44344`.
 - The visitor IP comes from `X-Forwarded-For` when present, which clients can spoof unless the API is behind a proxy you control.
 - Short codes are the first 8 characters of a GUID, so collisions are possible at scale.
-- Database credentials live in source for local convenience.
+- Local development credentials are placed in `appsettings.json` for convenience; use `dotnet user-secrets` or environment variables for real credentials.
